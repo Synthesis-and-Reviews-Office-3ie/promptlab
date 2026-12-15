@@ -140,7 +140,7 @@ The GitHub Pages frontend is **switched off** (20 November 2026): the repo moved
 because the dashboard would show no data without an API. Re-enable the workflow only together
 with a live API.
 
-**Status: frozen.** The portfolio registry (`Gen AI tools/_portfolio/`) records promptlab as frozen.
+**Status: frozen.** The portfolio registry (`C:\dev\portfolio`) records promptlab as frozen.
 Its gate, scoring and stop-rule code is to become a shared library for the Assay lab and
 EvidenceLoop. Add no new features here.
 
