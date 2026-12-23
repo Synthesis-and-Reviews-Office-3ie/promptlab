@@ -27,6 +27,10 @@ Anything that still says otherwise is stale — report it rather than following 
 
 ## How this repo connects to the other 3ie projects
 
+Users see these projects as **3ie Assay**, **3ie Loop** (EvidenceLoop) and **3ie Ask** (the Evidence
+Assistant), introduced at `3ie.app` since 2026-12-23. Repositories, code and the rest of this file keep
+the earlier names.
+
 Two projects depend on what is here. The registry (`C:\dev\portfolio`) is the authority on both, so
 check it before relying on a status below.
 

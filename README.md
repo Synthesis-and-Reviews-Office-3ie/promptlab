@@ -2,8 +2,9 @@
 
 > **Status (December 2026): frozen and not deployed.** The cloud deployment was cancelled in November
 > 2026, so nothing here runs on its own today. The code works locally. PromptLab is due to be absorbed
-> by **Assay**, 3ie's planned AI lab, and its Development Evidence Portal (DEP) taxonomy and extraction
-> guidance are also used in **EvidenceLoop**, 3ie's review platform.
+> by **3ie Assay**, 3ie's planned AI lab, and its Development Evidence Portal (DEP) taxonomy and extraction
+> guidance are also used in **3ie Loop** (until December 2026, EvidenceLoop), 3ie's review platform.
+> Both are introduced at [3ie.app](https://3ie.app).
 
 Observability dashboard **and** autonomous prompt-optimization engine for **3ie's Development
 Evidence Portal (DEP)** LLM data-extraction pipeline. It extracts structured metadata — authors,
