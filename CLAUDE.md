@@ -63,7 +63,7 @@ Keep each fact in exactly one place and link to it from the others:
 |---|---|
 | **This file** | Build/run commands, governance rules, stop rules, environment gotchas |
 | [`backend/README.md`](backend/README.md) | Backend architecture, data model, **production deployment state** |
-| [`ROADMAP.md`](ROADMAP.md) | Everything forward-looking; design decisions and their rationale |
+| [`ROADMAP.md`](ROADMAP.md) | History: past design decisions and their rationale. What happens next is in `C:\dev\portfolio\ROADMAP.md` (private) |
 | [`README.md`](README.md) | Public-facing project description |
 
 `backend/README.md` § "Current deployment state & robustness" is the authority on what is deployed.
