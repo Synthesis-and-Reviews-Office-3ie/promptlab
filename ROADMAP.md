@@ -4,10 +4,33 @@ Forward-looking plans and design decisions for the DEP Prompt Lab (backend + fro
 This is the canonical roadmap; `backend/README.md` and the agent instructions point here.
 Keep entries short; move anything that becomes "current lasting state" into the README instead.
 
+> **Status (December 2026): frozen.** No new work is planned in this repo. Assay, 3ie's planned AI lab,
+> is due to absorb it, so treat the unbuilt items below as input to Assay's plan, not as a queue here.
+> Dated entries record what was true on their date: Fly.io, Neon Postgres, the 13- and 18-model
+> rosters and the 200/300-record stages are all gone. Current values are in `CLAUDE.md`.
+
+## Human agreement (first round, August 2026)
+
+A second curator extracted 40 papers blind, scored with the same metric code as the models
+(`backend/scripts/human_agreement.py`). The figures come from commits `a0895ac` and `006cadc`.
+
+| Field | Human against human | Gate | Reading |
+|---|---|---|---|
+| `sector_name` | κ 0.858, then **0.886** once "&" and "and" were treated as one (95% interval 0.752 to 0.952) | κ ≥ 0.80 | The gate is within what two people achieve |
+| `sub_sector` | F1 **0.494** | F1 ≥ 0.90 | Two people do not come close to the gate |
+
+- **The `sub_sector` figure is partly our fault.** 16 of the 20 disagreements were about the "Other -"
+  and "Public admin -" buckets, which the curator brief did not mention. The brief now covers them, so
+  this field needs a second round before its gate is judged.
+- **Do not optimise `sub_sector` prompts towards 0.90** until that round exists: the target may not be
+  reachable by people.
+- The other three fields' results are not recorded in this repo.
+- Forty papers is a small sample. It informs the gates; it does not reset them.
+
 ## Multi-client deployment — per-Fly-app isolation (chosen: Option 3)
 
 > **Superseded (November 2026).** Fly.io was cancelled and `provision_project.py` was removed. If this
-> returns, choose the host first (see `Gen AI tools/SERVICES_TRANSITION_PLAN.md`).
+> returns, choose the host first (see `C:/dev/portfolio/services/`; the approved host is Railway).
 
 Each client project (GE, HSF, StrongMinds, new DEP screening, etc.) gets its **own Fly.io app**:
 own machine, own `/data` volume, own supervisor, own URL. No shared DB, no tenant isolation
@@ -46,13 +69,13 @@ output and Fly API integration are the next engineering tasks for this branch.
 > **Standing caveat — every threshold below is a borrowed constant, not a measurement of this
 > corpus.** F1 ≥ 0.90, κ ≥ 0.80 and sensitivity ≥ 0.70 come from the systematic-review literature.
 > The project's premise is "extract as well as a person", which makes the correct reference *human
-> inter-rater agreement*, and nobody has measured it here. Our ground truth is one reading, from a
+> inter-rater agreement*, measured here only once, on 40 papers (see above). Our ground truth is one reading, from a
 > database accumulated by many hands; cleaning 49 records lifted every model on every field, and a
 > separate check found ~190 author names entered surname-first. So a model "failing" by 0.01 may
 > simply be disagreeing the way a second curator would.
 >
 > The blind double-extraction pack (`backend/scripts/sample_double_extraction.py` →
-> `human_agreement.py`) exists to produce that missing number. **Until it lands, do not defend any
+> `human_agreement.py`) exists to produce that number. **Until a larger round lands, do not defend any
 > specific threshold as correct** — say it is provisional, because it is.
 
 **Done (2026-07-06):** the production gate is now field-type-aware and matches the
@@ -366,8 +389,6 @@ acceptance. Rationale: missing values are invisible in QA; extras are visible an
 
 ## Recently shipped (2026-07-06)
 
-## Recently shipped (2026-07-06)
-
 - **Deployed to production (Fly.io) + fresh start:** carbon tracking (EcoLogits per-run gCO₂e),
   per-model prompts, and the 18-model roster are live; the DB was wiped to a clean slate (reference
   data kept, backup archived) and the autonomous supervisor is rebuilding v1 baselines across 18
@@ -385,7 +406,10 @@ acceptance. Rationale: missing values are invisible in QA; extras are visible an
   extraction and optimization cycles (judging is already one call; harder to split without a
   `llm_judge` per-model flag).
 
-- **[Phase 2] True multi-machine parallelism — IMPLEMENTATION PLAN (decided 2026-07-09)**
+- **[Phase 2] True multi-machine parallelism — IMPLEMENTATION PLAN (decided 2026-07-09; superseded)**
+
+  > Partly built (`db_pg.py`, `worker.py`), then abandoned: both Fly.io and the Postgres database are
+  > gone. Kept because the code is still here behind `DATABASE_URL`.
 
   Full Postgres migration (all tables). Single-machine parallel fields first, then multi-worker.
 
