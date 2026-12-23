@@ -265,8 +265,8 @@ both defined:
   nothing.
 - **Caveat:** "good enough" is bounded by **ground-truth quality** — the human reference standard is
   itself error-prone (benchmark bias; ~60%+ of human extractions contain ≥1 error in the
-  literature), and **the thresholds are policy choices**, not laws. For what two humans agree on, see
-  "Human agreement" in `../ROADMAP.md`. A field stuck below the gate is often a signal to fix the *data*, not the
+  literature), and **the thresholds are policy choices**, not laws. On comparing them with
+  what two people achieve, see "Human agreement" in `../ROADMAP.md`. A field stuck below the gate is often a signal to fix the *data*, not the
   prompt.
 
 ## Human oversight (human-on-the-loop)
