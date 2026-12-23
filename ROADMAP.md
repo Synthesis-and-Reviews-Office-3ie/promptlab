@@ -9,23 +9,14 @@ Keep entries short; move anything that becomes "current lasting state" into the 
 > Dated entries record what was true on their date: Fly.io, Neon Postgres, the 13- and 18-model
 > rosters and the 200/300-record stages are all gone. Current values are in `CLAUDE.md`.
 
-## Human agreement (first round, August 2026)
+## Human agreement
 
-A second curator extracted 40 papers blind, scored with the same metric code as the models
-(`backend/scripts/human_agreement.py`). The figures come from commits `a0895ac` and `006cadc`.
+A first small round of blind double extraction was scored in August 2026 with the same metric code as
+the models (`backend/scripts/human_agreement.py`). The results are unpublished and are kept in the
+private `assay` repo. Do not copy them here, because this repo is public.
 
-| Field | Human against human | Gate | Reading |
-|---|---|---|---|
-| `sector_name` | κ 0.858, then **0.886** once "&" and "and" were treated as one (95% interval 0.752 to 0.952) | κ ≥ 0.80 | The gate is within what two people achieve |
-| `sub_sector` | F1 **0.494** | F1 ≥ 0.90 | Two people do not come close to the gate |
-
-- **The `sub_sector` figure is partly our fault.** 16 of the 20 disagreements were about the "Other -"
-  and "Public admin -" buckets, which the curator brief did not mention. The brief now covers them, so
-  this field needs a second round before its gate is judged.
-- **Do not optimise `sub_sector` prompts towards 0.90** until that round exists: the target may not be
-  reachable by people.
-- The other three fields' results are not recorded in this repo.
-- Forty papers is a small sample. It informs the gates; it does not reset them.
+What follows for this repo: every gate stays provisional, and a field should be tuned only once two
+people agree on it at a minimum level set in advance.
 
 ## Multi-client deployment — per-Fly-app isolation (chosen: Option 3)
 
@@ -69,7 +60,7 @@ output and Fly API integration are the next engineering tasks for this branch.
 > **Standing caveat — every threshold below is a borrowed constant, not a measurement of this
 > corpus.** F1 ≥ 0.90, κ ≥ 0.80 and sensitivity ≥ 0.70 come from the systematic-review literature.
 > The project's premise is "extract as well as a person", which makes the correct reference *human
-> inter-rater agreement*, measured here only once, on 40 papers (see above). Our ground truth is one reading, from a
+> inter-rater agreement*, measured so far only in one small, unpublished round (see above). Our ground truth is one reading, from a
 > database accumulated by many hands; cleaning 49 records lifted every model on every field, and a
 > separate check found ~190 author names entered surname-first. So a model "failing" by 0.01 may
 > simply be disagreeing the way a second curator would.

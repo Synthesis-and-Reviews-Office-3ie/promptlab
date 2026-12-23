@@ -32,7 +32,7 @@ check it before relying on a status below.
 
 | Project | Where | Link to promptlab | State on 2026-12-23 |
 |---|---|---|---|
-| **Assay**, 3ie's AI lab | Registry entry `sr-ai-lab`. Plan only, no repo yet | **Absorbs this repo**: optimiser, gate, scoring, stop rules, dashboard, and DEP metadata extraction as an instrument | Not started. promptlab stays frozen until the move |
+| **Assay**, 3ie's AI lab | `C:\dev\assay` (private repo, plans only). Registry entry `sr-ai-lab` | **Absorbs this repo**: optimiser, gate, scoring, stop rules, dashboard, and DEP metadata extraction as an instrument | Not started. promptlab stays frozen until the move |
 | **EvidenceLoop**, the review platform | `C:\dev\sr-platform` | **Copied from this repo**: the DEP taxonomy and extraction guidance, by hand. It has its own list scoring and honesty score, modelled on ours | Live copy, **out of date** (below) |
 
 The intended end state is that Assay publishes the gate and scoring as a versioned package and
@@ -132,12 +132,10 @@ Scoring is concordance-aware: accent/mojibake folding, transliteration, fuzzy ma
 companion, never the gate.
 
 > **Standing caveat.** Every threshold above is borrowed from the systematic-review literature, not
-> derived from this corpus. The right reference is human inter-rater agreement. One round of blind
-> double extraction (40 papers, August 2026) gives a first reading: `sector_name` κ **0.886**
-> (95% interval 0.752 to 0.952) and `sub_sector` F1 **0.494**, the latter before the curator brief
-> explained the "Other -" and "Public admin -" buckets. See `ROADMAP.md`, "Human agreement". That is
-> too small a sample to reset a gate, so do not defend any specific threshold as correct; say it is
-> provisional, because it is.
+> derived from this corpus. The right reference is human inter-rater agreement. A first small round
+> has been measured, but its results are unpublished: they are in the private `assay` repo and **must
+> not be copied into this public one** (docs, commit messages or PRs). Do not defend any specific
+> threshold as correct; say it is provisional, because it is.
 
 ## Stop rules / guardrails (don't remove without asking)
 
