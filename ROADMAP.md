@@ -1,5 +1,8 @@
 # Prompt Lab — Roadmap
 
+> **History since 23 December 2026. Do not work from this file.** promptlab is frozen until 3ie Assay
+> absorbs it, and current plans are kept in 3ie's internal roadmap.
+
 Forward-looking plans and design decisions for the DEP Prompt Lab (backend + frontend).
 This is the canonical roadmap; `backend/README.md` and the agent instructions point here.
 Keep entries short; move anything that becomes "current lasting state" into the README instead.

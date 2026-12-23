@@ -1,5 +1,8 @@
 # PromptLab Dashboard — UX Redesign Plan
 
+> **History since 23 December 2026. Do not work from this file.** promptlab is frozen until 3ie Assay
+> absorbs it.
+
 **Primary user:** 3ie researchers managing extraction projects
 **Top priority:** "Is the system improving?" — version-over-version progress, accept rates, what changed
 **Scope:** Full redesign — new layout, information architecture, dark mode, responsive design
