@@ -18,4 +18,7 @@ npm test                       # vitest run
 cd backend && pytest           # backend tests
 ```
 
-Backend scripts run as packages from the repo root: `.venv/Scripts/python -m backend.scripts.<name>`.
+Backend scripts run as packages from the repo root: `C:\dev\venvs\promptlab\Scripts\python -m backend.scripts.<name>`.
+
+**Frozen:** Assay will absorb this repo, and EvidenceLoop holds a hand copy of its taxonomy. Read
+"How this repo connects to the other 3ie projects" in `CLAUDE.md` before changing either.

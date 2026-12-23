@@ -1,14 +1,19 @@
 # PromptLab
 
+> **Status (December 2026): frozen and not deployed.** The cloud deployment was cancelled in November
+> 2026, so nothing here runs on its own today. The code works locally. PromptLab is due to be absorbed
+> by **Assay**, 3ie's planned AI lab, and its Development Evidence Portal (DEP) taxonomy and extraction
+> guidance are also used in **EvidenceLoop**, 3ie's review platform.
+
 Observability dashboard **and** autonomous prompt-optimization engine for **3ie's Development
 Evidence Portal (DEP)** LLM data-extraction pipeline. It extracts structured metadata — authors,
 author affiliations, author-institution countries, sector, sub-sector — from impact-evaluation
-studies, scores every model against a human-curated ground truth, and **continuously improves the
-prompts on its own, in the cloud**.
+studies, scores every model against a human-curated ground truth, and **improves its own prompts
+within a quality gate**.
 
 - **Frontend** (this repo root): React + Vite + TypeScript dashboard.
-- **Backend** (`backend/`): FastAPI **read-only** API + scoring / optimizer / supervisor engine
-  over a SQLite DB. See [`backend/README.md`](backend/README.md) for the full architecture and the
+- **Backend** (`backend/`): FastAPI API (public reads, signed-in writes) + scoring / optimizer /
+  supervisor engine over a SQLite DB. See [`backend/README.md`](backend/README.md) for the full architecture and the
   detailed pipeline diagram.
 - **Forward-looking plans**: [`ROADMAP.md`](ROADMAP.md).
 
@@ -20,18 +25,18 @@ game the metric:
 
 ```mermaid
 flowchart LR
-    subgraph cloud["Cloud — autonomous (Fly.io supervisor)"]
+    subgraph cloud["Autonomous loops (supervisor)"]
       A["Loop A: optimize PROMPTS<br/>within the gate"]
       B["Loop B: audit ground truth,<br/>propose DATA fixes (planned)"]
     end
-    A -->|"writes prompt_versions"| DB[("SQLite on /data")]
+    A -->|"writes prompt_versions"| DB[("SQLite")]
     B -->|"email diff + signed approval"| H{{"Human"}}
     H -->|"approves DATA edit"| DB
     CODE["Eval-logic / code change"] --> PR["GitHub PR"]
     PR --> HR{{"Human review"}}
-    HR --> DEP["fly deploy"]
+    HR --> DEP["Deploy (none today)"]
     DEP --> DB
-    DB --> API["Read-only API"]
+    DB --> API["API"]
     API --> UI["Dashboard"]
 ```
 

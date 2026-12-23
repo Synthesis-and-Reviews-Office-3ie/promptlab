@@ -1,5 +1,10 @@
 # Agentic 3ie Prompt Lab — backend
 
+> **Status (December 2026): frozen and not deployed.** Assay is due to absorb this code; see
+> [`../CLAUDE.md`](../CLAUDE.md) for how it connects to Assay and EvidenceLoop, and for the current
+> gate and stop rules. Text below about Fly.io or an always-on supervisor describes how it ran until
+> November 2026.
+
 Agentic system to iteratively refine LLM prompts for 3ie's evidence-synthesis pipeline
 (TAS -> FTS -> data extraction). Multi-project aware (see "Multi-project support" below): today
 only one project is registered, `dep-extraction`, covering the **data extraction** step for 5
@@ -9,10 +14,9 @@ metadata fields: `authors`, `author_affiliation` (institution), `author_country`
 Stack: FastAPI + SQLite (no task queue), OpenRouter as a single unified model gateway,
 plateau-based stopping ("stop after N iterations with no improvement") for the prompt optimizer.
 
-**Model roster (13 models, revised 2026-07-08):** six broken/weak models retired after a full
-production run (glm-4.7-flash, gemini-pro-latest, kimi-k2.5, kimi-latest, llama-4-scout).
-Remaining: Claude Sonnet/Haiku, GPT-4o/mini, Gemini Flash, DeepSeek Flash/Pro,
-Mistral Medium/Small, Qwen3 235B/30B, GLM-5.2.
+**Model roster: 4 models, 3 cheap-tier families plus a holdout reference** (`models.yaml`, trimmed
+2026-07-12): GPT mini, Claude Haiku and Gemini Flash (all `-latest` aliases), and DeepSeek V4 Flash,
+the cross-family reference. Earlier rosters of 18, 13 and 12 models are history; see `../ROADMAP.md`.
 
 ## Setup
 
@@ -20,14 +24,17 @@ Mistral Medium/Small, Qwen3 235B/30B, GLM-5.2.
 cd backend
 copy .env.example .env      # then edit .env and paste your OpenRouter API key
 cd ..
-.venv\Scripts\python.exe -m backend.scripts.build_ground_truth
-.venv\Scripts\python.exe -m backend.scripts.run_extraction --field sector_name --n 5 --tiers free
+C:\dev\venvs\promptlab\Scripts\python -m backend.scripts.build_ground_truth
+C:\dev\venvs\promptlab\Scripts\python -m backend.scripts.run_extraction --field sector_name --n 5 --tiers cheap
 ```
+
+The first command needs the source workbook and Markdown corpus, which are not in the repo. The
+second makes paid OpenRouter calls: `cheap` is the only tier in today's roster.
 
 ## Architecture
 
-The end-to-end **autonomous** loop — extract → score → judge → gate → (optimize | advance) — runs
-in the cloud via the supervisor daemon (no laptop required):
+The end-to-end **autonomous** loop — extract → score → judge → gate → (optimize | advance) — is run
+by the supervisor daemon (in the cloud until November 2026; nowhere today):
 
 ```mermaid
 flowchart TD
@@ -60,18 +67,18 @@ never edit its own answer key or scoring rules to game the metric:
 
 ```mermaid
 flowchart LR
-    subgraph cloud["Cloud — autonomous (Fly.io supervisor)"]
+    subgraph cloud["Autonomous loops (supervisor)"]
       A["Loop A: optimize PROMPTS<br/>within the gate"]
       B["Loop B: audit ground truth,<br/>propose DATA fixes (planned)"]
     end
-    A -->|"writes prompt_versions"| DB[("SQLite on /data")]
+    A -->|"writes prompt_versions"| DB[("SQLite")]
     B -->|"email diff + signed approval"| H{{"Human"}}
     H -->|"approves DATA edit"| DB
     CODE["Eval-logic / code change"] --> PR["GitHub PR"]
     PR --> HR{{"Human review"}}
-    HR --> DEP["fly deploy"]
+    HR --> DEP["Deploy (none today)"]
     DEP --> DB
-    DB --> API["Read-only API"]
+    DB --> API["API"]
     API --> UI["Dashboard"]
 ```
 
@@ -118,8 +125,8 @@ flowchart LR
   Exemplars deliver 2-3× the improvement of instruction-only optimization (+13.3 pts best run
   vs +4.7 pts instruction-only on sector_name).
 - **Scorer** (`app/scoring.py`): field-type aware — exact/fuzzy match for single categorical
-  fields (sector, sub-sector), set-based F1 with fuzzy name matching for list fields (authors,
-  institutions), exact set match for list-categorical (countries). All comparisons are
+  fields (sector), set-based F1 with fuzzy name matching for list fields (authors,
+  institutions), exact set match for list-categorical (countries, sub-sector). All comparisons are
   **concordance-aware**: accents/mojibake are folded and transliterated (so `José`≡`Jose`,
   `Lønborg`≡`Lonborg`) and a `|`-joined ground-truth value (curators tagged two equally-valid
   labels) counts correct if the model matches *either*. Name normalization (above) is applied
@@ -163,24 +170,24 @@ flowchart LR
   everything else by `~anthropic/claude-opus-latest`, so a model is never self-critiqued by a
   same-family model; one failing pair doesn't stop the sweep). Prompts are **per-model** (each
   model optimizes its own lineage, falling back to a shared v1 baseline until it diverges). A
-  rewrite is **accepted only if it (a) raises the gate metric** — F1 (list fields) / accuracy
-  (categorical) — on a fixed **~35-record held-out val set** (split from 100 GT records),
-  **(b) recall stays ≥ 0.85** (list fields only — prevents gaming F1 by sacrificing recall —
+  rewrite is **accepted only if it (a) raises the gate metric** — F1 (list fields) / Cohen's κ
+  (`sector_name`) — on a fixed held-out val set (`DEFAULT_VAL_SIZE` 50, about 35 in practice from
+  100 GT records), **(b) it clears the miss-rate floor** (recall ≥ 0.85 for list fields — prevents gaming F1 by sacrificing recall —
   missing values are invisible in QA while extras are visible and fixable), **and (c) does not
-  regress** on a separate **holdout across the optimized model + TWO cheap different-family
+  regress** on a separate **holdout across the optimized model + up to two cheap different-family
   reference models** (dual-family cross-model generalization gate that blocks single-family
   overfits).
-  `IMPROVEMENT_EPSILON` is **per-field**: 0.03 for list fields (higher noise floor on ~35-record
-  val splits) and 0.01 for categorical. After `bold_after` (2) consecutive rejections it switches
+  `IMPROVEMENT_EPSILON` is **per-field**: 0.03 for `authors` and `author_affiliation` (higher noise floor on
+  ~35-record val splits) and 0.01 for the other three. After `bold_after` (2) consecutive rejections it switches
   to **bold** mode (structural rewrites, `json_mode=False` + `max_tokens=4000` so extended-thinking
   models don't return null content); stops after `no_improve_limit` (4) non-improving iterations.
 - **Autonomous supervisor** (`scripts/supervisor.py`): the always-on orchestrator ("Loop A"). Each
   cycle it reads per-(field, model) state and picks one action — extract, judge, optimize, or
   advance — shelling out to the tested scripts. **Advancement rule (2026-07-08)**: a field advances
-  when **the best model passes both F1 ≥ 0.90 AND recall ≥ 0.85** (not "all models must pass");
-  weaker models keep being optimized at the next stage level. **Stages**: `(100, 200)` —
-  200 records is the production ceiling (`MAX_PRODUCTION_RECORDS=200`). Deployed as a `--loop`
-  daemon on Fly; self-terminating via the guardrails.
+  when **the best model passes its field's gate and miss-rate floor** (not "all models must pass");
+  weaker models keep being optimized at the next stage level. **Stages**: `(100,)` — a single
+  stage, because only 100 records per field have ground truth. 200 is the hard ceiling
+  (`MAX_PRODUCTION_RECORDS=200`). Runs as a `--loop` daemon; self-terminating via the guardrails.
 
   **Concurrency / parallelism rules (critical — do not violate):**
   - `--parallelism N` controls how many **extraction** subprocesses run concurrently. Each
@@ -203,7 +210,11 @@ flowchart LR
   name-order, values outside the taxonomy, duplicates, rare categories) and propose canonical
   fixes for human review — the input to the planned data-quality loop ("Loop B"); see
   `../ROADMAP.md`.
-- **FastAPI app** (`app/api.py`, read-only): every field-scoped route is nested under a project
+- **FastAPI app** (`app/api.py`): GET routes are public and only read. The POST routes behind the
+  new-project and screening wizards need a Bearer token (`/api/auth/token`, 3ie email plus
+  `PROMPTLAB_PASSWORD`). They write to the DB; `suggest-question` calls a model directly and
+  `launch` starts extraction or screening runs, so **both spend OpenRouter credit**. Every
+  field-scoped read route is nested under a project
   slug: `/api/projects`, `/api/projects/{p}/fields`, `/api/projects/{p}/fields/{f}/prompt-versions`,
   `/api/projects/{p}/fields/{f}/models-summary`, `/api/projects/{p}/fields/{f}/runs`,
   `/api/projects/{p}/fields/{f}/iterations`, `/api/projects/{p}/fields/{f}/confusion`,
@@ -234,9 +245,8 @@ flowchart LR
   "running" job whose `updated_at` is older than `db.JOB_STALE_AFTER_SECONDS` (5 min) is reported
   by the API as `stale: true` instead of trusted at face value, in case the script crashed/was
   killed without ever calling `finish_job`.
-- **Observability frontend**: separate repo/deploy (`promptlab`, React + Vite), fetches from the
-  FastAPI app above (either the local dev server, or the always-on Fly.io deployment — see
-  "Production deployment" below). CORS is opened for both the Vite dev origin and the deployed
+- **Observability frontend**: at the root of this repo (React + Vite), fetches from the
+  FastAPI app above (the local dev server; there is no deployment today). CORS is opened for both the Vite dev origin and the deployed
   GitHub Pages origin. Polls `/api/fields/{f}/jobs` every 6s while a field is selected to drive
   the running-job banner/badges.
 
@@ -245,18 +255,18 @@ flowchart LR
 The pipeline has explicit, no-manual-state stopping rules — "good enough" and "run long enough" are
 both defined:
 
-- **Good enough (per field, model):** the pair clears the **gate** — F1 (list fields) / accuracy
-  (categorical) **≥ 0.90** — with a **tight 95% Wilson CI** (a wide band means "not enough references
+- **Good enough (per field, model):** the pair clears the **gate** — **F1 ≥ 0.90** (list fields) /
+  **Cohen's κ ≥ 0.80** (`sector_name`) — and its miss-rate floor, with a **tight 95% Wilson CI** (a wide band means "not enough references
   yet", not necessarily a bad model).
-- **Run long enough (per field):** the staged rollout is **capped at 300 references**
-  (`MAX_PRODUCTION_RECORDS`, stages 100→200→300); the optimizer **stops after 4 consecutive
+- **Run long enough (per field):** the staged rollout has **one stage, 100 references**, with a
+  hard cap of 200 (`MAX_PRODUCTION_RECORDS`); the optimizer **stops after 4 consecutive
   non-improving iterations** (or 10 total); and the supervisor reports **"converged"** once every
   (field, model) either passes the gate or is optimizer-exhausted, after which it idles and spends
   nothing.
 - **Caveat:** "good enough" is bounded by **ground-truth quality** — the human reference standard is
   itself error-prone (benchmark bias; ~60%+ of human extractions contain ≥1 error in the
-  literature), and **0.90 is a policy choice**, not a law (per-field, evidence-supported thresholds
-  are on the roadmap). A field stuck below the gate is often a signal to fix the *data*, not the
+  literature), and **the thresholds are policy choices**, not laws. For what two humans agree on, see
+  "Human agreement" in `../ROADMAP.md`. A field stuck below the gate is often a signal to fix the *data*, not the
   prompt.
 
 ## Human oversight (human-on-the-loop)
@@ -319,7 +329,7 @@ already migrated. Additive per-run columns (`excerpt`, `notes`, `honesty_score`,
 
 ## Production deployment (Fly.io)
 
-> **History.** The Fly.io app (`dep-promptlab-api`) was cancelled in November 2026, so promptlab is **not deployed**. The GitHub Pages frontend still points `VITE_API_BASE_URL` at the old Fly address, so it shows no data. `fly.toml` and the Fly helper scripts were removed. This section records how it ran.
+> **History.** The Fly.io app (`dep-promptlab-api`) was cancelled in November 2026, so promptlab is **not deployed**. The GitHub Pages workflow is switched off, and still points `VITE_API_BASE_URL` at the old Fly address. `fly.toml` and the Fly helper scripts were removed. This section records how it ran.
 
 The dashboard is meant to keep working even when the developer's laptop is off, so the API is
 deployed as an always-on Fly.io app serving a **fixed, one-time production dataset** — not the
@@ -334,8 +344,8 @@ build context). The image contains only `backend/app`, `backend/scripts`, `backe
 — **not** the database or corpus, which live on a persistent Fly volume mounted at `/data`, kept
 separate so redeploying code never requires re-uploading ~50MB of data.
 
-`backend/app/api.py` never calls the model gateway (it's read-only), so **no `OPENROUTER_API_KEY`
-secret is needed on Fly** — the OpenRouter key only ever lives in the developer's local
+The dashboard's GET routes never call the model gateway, so a view-only deployment needed **no
+`OPENROUTER_API_KEY` secret on Fly** (the wizard's `suggest-question` and `launch` routes do need it) — the OpenRouter key only ever lives in the developer's local
 `backend/.env`, used to build the dataset before it's uploaded.
 
 Building the production dataset (run locally):
@@ -379,21 +389,22 @@ server — bumped to 1024mb in `fly.toml` to fix. A plain `nohup ... &` backgrou
 survive a Fly machine restart (restarts wipe the whole container; only `/data` persists) — unlike
 a local crash, there's no automatic resume, so just re-run the command if a restart happens again.
 
-### Current deployment state & robustness (2026-08-20)
+### Current deployment state & robustness (2026-12-23)
 
-The deployed image is a **read-only SQLite observability API**. An earlier partial migration to a
-Neon **Postgres** worker/supervisor queue is now dormant (the Neon free tier is quota-exhausted).
-Three rules keep the API alive regardless of that dead branch:
+**Nothing is deployed.** The Fly.io app was cancelled in November 2026, the Neon Postgres project
+behind the worker/supervisor queue was deleted, and the Pages workflow is disabled. The container
+image remains, and by default serves the SQLite observability API only. Three rules keep that API
+alive without Postgres, and still matter if the image is hosted again:
 
 - **Agents are OFF by default.** `entrypoint.sh` starts the `worker` + `supervisor` only when
   `DEP_ENABLE_AGENTS=1`; a normal deploy runs *only* uvicorn. (They used to auto-start on every
   boot, and a dead Postgres made the worker busy-loop forever, pinning the always-on machine.)
 - **Postgres is optional and non-fatal.** `api.py` startup calls `db_pg.init_pg()` only when
   `DATABASE_URL` is set, wrapped in try/except — a dead Postgres logs a warning and the API keeps
-  serving SQLite instead of crash-looping (exit 3). `DATABASE_URL` is currently **unset** on Fly.
+  serving SQLite instead of crash-looping (exit 3). Leave `DATABASE_URL` **unset**.
 - `worker.py --max-failures N` (default 20) exits after N consecutive errors instead of looping.
 
-Uploading a refreshed DB to the live volume (the read-only API recreates an empty DB if the file
+How a refreshed DB was uploaded to the Fly volume (the API recreates an empty DB if the file
 is missing, so upload to a temp name and swap):
 ```
 fly ssh sftp put backend/deploy/promptlab.db /data/upload.db --app <app>   # one-shot put; no interactive shell needed
@@ -449,7 +460,7 @@ window — retry health before concluding failure.
   earlier 40 references so the metric is meaningful across the whole production dataset.
 - **Staged rollout + per-model quality gate (done, 2026-07-05)**: `/api/projects/{slug}/fields/
   {field}/stage-status` derives, with no manual state, how many references a field has reached
-  (the current stage vs `config.PRODUCTION_ROLLOUT_STAGES` 100→200→300) and evaluates the quality
+  (the current stage vs `config.PRODUCTION_ROLLOUT_STAGES`, today a single stage of 100) and evaluates the quality
   gate **per (field, model)** on a field-type-aware quality metric — **F1** for list fields,
   **Cohen's κ** for categorical — vs the per-field threshold (`scoring.gate_threshold_for`:
   F1 ≥ **0.90** for lists, κ ≥ **0.80** for categorical), returning

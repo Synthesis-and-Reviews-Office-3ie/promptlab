@@ -4,7 +4,7 @@
 thin pointers to it — do not let them accumulate their own copy of these facts again (that drift is
 exactly what made them wrong).
 
-Every constant below was verified against the code on **2026-08-24**. When you change one of these
+Every constant below was verified against the code on **2026-12-23**. When you change one of these
 behaviours in code, update this file in the same commit or delete the claim.
 
 ## What this repo is
@@ -12,8 +12,10 @@ behaviours in code, update this file in the same commit or delete the claim.
 `github.com/Synthesis-and-Reviews-Office-3ie/promptlab` (moved from `lsempe77` on 2026-11-20) is one repo with three parts:
 
 - **Frontend** (repo root): React + Vite + TypeScript dashboard → GitHub Pages.
-- **Backend** (`backend/`): FastAPI **read-only** observability API over SQLite, plus the
-  scoring / optimizer / supervisor engine. **Not deployed** since the Fly.io app was cancelled in
+- **Backend** (`backend/`): FastAPI observability API over SQLite, plus the
+  scoring / optimizer / supervisor engine. GET routes are public and only read. The onboarding and
+  screening-wizard POST routes need a signed-in 3ie user: they write to the DB, and two of them
+  (`suggest-question`, `launch`) lead to paid model calls. **Not deployed** since the Fly.io app was cancelled in
   November 2026.
 - **Engine**: an autonomous prompt-optimization loop that extracts structured metadata (authors,
   author affiliations, author-institution countries, sector, sub-sector) from impact-evaluation
@@ -22,6 +24,32 @@ behaviours in code, update this file in the same commit or delete the claim.
 
 This folder absorbed the old sibling `DEP/` workspace on **2026-08-21**; `DEP/` no longer exists.
 Anything that still says otherwise is stale — report it rather than following it.
+
+## How this repo connects to the other 3ie projects
+
+Two projects depend on what is here. The registry (`C:\dev\portfolio`) is the authority on both, so
+check it before relying on a status below.
+
+| Project | Where | Link to promptlab | State on 2026-12-23 |
+|---|---|---|---|
+| **Assay**, 3ie's AI lab | Registry entry `sr-ai-lab`. Plan only, no repo yet | **Absorbs this repo**: optimiser, gate, scoring, stop rules, dashboard, and DEP metadata extraction as an instrument | Not started. promptlab stays frozen until the move |
+| **EvidenceLoop**, the review platform | `C:\dev\sr-platform` | **Copied from this repo**: the DEP taxonomy and extraction guidance, by hand. It has its own list scoring and honesty score, modelled on ours | Live copy, **out of date** (below) |
+
+The intended end state is that Assay publishes the gate and scoring as a versioned package and
+EvidenceLoop imports a pinned version. Until then **nothing syncs automatically**: there is no shared
+import, API call or database between the repos.
+
+Known drift in EvidenceLoop, checked against its `origin/master` on 2026-12-23. It is tracked in its
+`ROADMAP.md` ("Fix the DEP taxonomy copy"), and any fix belongs in that repo:
+
+- `wb_sub_sector` is single-select there. Here `sub_sector` is multi-valued (2026-08-21).
+- Its sector guidance still sends a cash transfer conditional on health check-ups to Social
+  protection. That rule was removed here in `9d63109` because it contradicts DEP's own guide.
+- It keeps the misspelling "Housing contruction", corrected here in `588773f`.
+- Its list recall floor is 0.90 (`LIST_RECALL_FLOOR`). Ours is 0.85 (`RECALL_FLOOR`).
+
+**So: if you change the taxonomy, a field definition, the gate or the scoring here, say so in the
+commit message and tell Lucas that EvidenceLoop's copy needs the same decision.**
 
 ## Which document owns what
 
@@ -104,9 +132,12 @@ Scoring is concordance-aware: accent/mojibake folding, transliteration, fuzzy ma
 companion, never the gate.
 
 > **Standing caveat.** Every threshold above is borrowed from the systematic-review literature, not
-> measured on this corpus. The right reference is human inter-rater agreement, which nobody has
-> measured here yet — that is what the blind double-extraction pack exists to produce. Do not defend
-> any specific threshold as correct; say it is provisional, because it is.
+> derived from this corpus. The right reference is human inter-rater agreement. One round of blind
+> double extraction (40 papers, August 2026) gives a first reading: `sector_name` κ **0.886**
+> (95% interval 0.752 to 0.952) and `sub_sector` F1 **0.494**, the latter before the curator brief
+> explained the "Other -" and "Public admin -" buckets. See `ROADMAP.md`, "Human agreement". That is
+> too small a sample to reset a gate, so do not defend any specific threshold as correct; say it is
+> provisional, because it is.
 
 ## Stop rules / guardrails (don't remove without asking)
 
@@ -120,8 +151,9 @@ Optimizer — `app/optimizer.py`, deterministic at `seed=42`, self-terminating:
 - `DEFAULT_IMPROVEMENT_EPSILON=0.01`; `FIELD_IMPROVEMENT_EPSILON` raises `authors` and
   `author_affiliation` to **0.03** (high F1 variance on ~35 val records).
 - A rewrite is accepted only if it beats the incumbent on the val set **and** holds on a
-  cross-model holdout against `DEFAULT_HOLDOUT_REFERENCE` (`deepseek/deepseek-v4-flash`) — this is
-  what blocks single-model overfits. val/holdout/train are disjoint and fixed per seed.
+  cross-model holdout: the optimized model, `DEFAULT_HOLDOUT_REFERENCE` (`deepseek/deepseek-v4-flash`)
+  and, when its family is not already covered, `_HOLDOUT_REFERENCE_2`
+  (`~google/gemini-flash-latest`) — this is what blocks single-model overfits. val/holdout/train are disjoint and fixed per seed.
 
 Per-(field, model) lifetime limits — `app/optimization_policy.py`:
 - `LIFETIME_CAP = 25` candidates, then stop. `PLATEAU_WINDOW = 3` non-improving candidates after
@@ -140,12 +172,14 @@ The GitHub Pages frontend is **switched off** (20 November 2026): the repo moved
 because the dashboard would show no data without an API. Re-enable the workflow only together
 with a live API.
 
-**Status: frozen.** The portfolio registry (`C:\dev\portfolio`) records promptlab as frozen.
-Its gate, scoring and stop-rule code is to become a shared library for the Assay lab and
-EvidenceLoop. Add no new features here.
+**Status: frozen until Assay absorbs it** (decided 2026-11-20, recorded in `C:\dev\portfolio`). Add no
+new features here. See "How this repo connects to the other 3ie projects" above.
 
 The container image (`Dockerfile`, `entrypoint.sh`) still builds and can be moved to another host.
-It is a **read-only API**, and it starts the `worker` + `supervisor` only when `DEP_ENABLE_AGENTS=1`.
+By default it starts only the API; the `worker` + `supervisor` need `DEP_ENABLE_AGENTS=1`. If it is
+ever revived, the approved host is Railway (`providers` in the registry). `api.py` allows browser
+calls only from localhost, `sempe.dev` and `lsempe77.github.io`, so a dashboard on the organisation's
+Pages address would also need adding to `allow_origins`.
 Neon Postgres is dead as well, and `api.py` tolerates a missing Postgres by design: don't "fix" that
 try/except. How the Fly deployment worked is kept as history in `backend/README.md`.
 
@@ -166,8 +200,9 @@ try/except. How the Fly deployment worked is kept as history in `backend/README.
 ## Repo hygiene
 
 This folder lives at **`C:\dev\promptlab`** (moved out of OneDrive on 2026-11-23, the SOTA_PLAN
-milestone 3 pilot). GitHub is its backup. The OneDrive copy at `Gen AI tools/apps/promptlab` is
-kept untouched for a cooling-off period — work here, not there. Keep it small:
+milestone 3 pilot). GitHub is its backup for tracked files only: `.env` files and local
+databases are not in it. The old OneDrive copy at `Gen AI tools/apps/promptlab` is gone from that
+path. Keep this folder small:
 
 - Regenerable caches (`.mypy_cache/`, `__pycache__/`, `node_modules/`, `.venv/`, `dist/`) are
   gitignored; rebuild them rather than copying. The Python environment for this clone lives at
@@ -179,12 +214,18 @@ kept untouched for a cooling-off period — work here, not there. Keep it small:
 - `.gitignore` and `.dockerignore` both deliberately exclude the material merged from the old DEP
   workspace (`archive/`, `backups/`, `double-extraction/`, `*.xlsx`, `*.docx`, `*.pdf`, `*.zip`).
   `double-extraction/` and `backend/data/curator2_*` contain **full paper text and author names —
-  PII**. Keep them out of git, out of the Docker context, and out of anything you publish.
-- `archive/` is reference-only. `ops/` holds ad-hoc scripts from July 2026, most written to run inside
+  PII**. Keep them out of git, out of the Docker context, and out of anything you publish. **This
+  repo is public on GitHub**, so the same goes for commit messages and docs.
+- None of `archive/`, `backups/`, `double-extraction/`, the source workbook or the Markdown corpus is
+  in this clone. Scripts that need them (ground-truth build, taxonomy regeneration, real extraction
+  runs) will not run here until the files are supplied. `ops/` holds ad-hoc scripts from July 2026, most written to run inside
   the Fly container's `/data` volume. Fly is gone, so none of them is live. Treat them as unverified.
 
 ## Current work
 
-- **Paper draft**: `paper/paper.qmd` (Quarto) — §4 results pending final optimization runs. Target
-  JDE special issue, deadline 30 Sep 2026. `paper/references.bib` is CrossRef-verified.
-- `feature/extraction-record-ids` is the only local branch with unmerged work.
+- **Paper draft**: `paper/paper.qmd` (Quarto) — §4 results pending final optimization runs. It was
+  aimed at a JDE special issue whose 30 September 2026 deadline has passed; the draft is unchanged
+  since July and still describes twelve models and an accuracy gate for categories. `paper/references.bib` is CrossRef-verified.
+- `feature/extraction-record-ids` (PR #12, open since 22 August 2026) is the only remote branch with
+  unmerged work: one commit adding `--record-ids` to `run_extraction.py`. The others are fully merged
+  or superseded.
